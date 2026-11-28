@@ -6,15 +6,13 @@
 
 An NLP capstone project on information retrieval, benchmark evaluation, and serving search through a web application. It compares TF-IDF, BM25, Sentence-BERT MiniLM and MPNet, RRF hybrid retrieval, and cross-encoder reranking.
 
-**Ram Kumar Singh (GitHub: Ram0kr0singh), MCA (AI/ML) capstone project, K.R. Mangalam University**
+*Ram Kumar Singh, MCA (AI/ML) capstone, K.R. Mangalam University.*
+
+![Demo of the semantic search engine](docs/images/demo.gif)
 
 ## Quick Links
 
-- [Hero screenshot](#hero-screenshot) · [Screenshots](#screenshots) · [Architecture](#architecture) · [Features](#features) · [Key results](#key-results) · [Statistical analysis](#statistical-analysis) · [Tech Stack](#tech-stack) · [Project Structure](#project-structure) · [Getting Started](#getting-started) · [API Reference](#api-reference) · [Reproducing the evaluation](#reproducing-the-evaluation) · [Testing](#testing) · [Security Notes](#security-notes) · [Limitations](#limitations) · [Future work](#future-work) · [Author](#author) · [Acknowledgments](#acknowledgments) · [License](#license)
-
-## Hero screenshot
-
-![Demo of the semantic search engine](docs/images/demo.gif)
+- [Screenshots](#screenshots) · [Architecture](#architecture) · [Features](#features) · [Key results](#key-results) · [Statistical analysis](#statistical-analysis) · [Tech Stack](#tech-stack) · [Project Structure](#project-structure) · [Getting Started](#getting-started) · [API Reference](#api-reference) · [Reproducing the evaluation](#reproducing-the-evaluation) · [Testing](#testing) · [Security Notes](#security-notes) · [Limitations](#limitations) · [Future work](#future-work) · [Author](#author) · [Acknowledgments](#acknowledgments) · [License](#license)
 
 ## Screenshots
 
@@ -106,11 +104,7 @@ The committed results are from one laptop run; timings vary run to run. Hardware
 
 ## Statistical analysis
 
-- On SciFact (300 queries), hybrid has the highest raw scores, but its nDCG@10 gain over BM25 or MPNet is not statistically distinguishable after Holm correction. Its Recall@100 gain over BM25 is significant, and Hybrid (MiniLM) over MiniLM on nDCG@10 is borderline.
-- On FiQA (648 queries), each hybrid is significantly worse than its dense component and significantly better than BM25 for nDCG@10 and Recall@100.
-- For the separate tuned-hybrid comparison family, both selected weights remove the FiQA nDCG@10 loss versus the dense point estimates, but neither tuned model has a significant nDCG@10 or Recall@100 gain over its dense retriever after correction; MPNet selected weight 0.0 and is identical to MPNet. On SciFact, neither tuned hybrid is distinguishable from its equal-weight counterpart on nDCG@10. Hybrid-tuned (MiniLM) improves on MiniLM and BM25 for nDCG@10 after correction; Hybrid-tuned (MPNet) does not. Hybrid-tuned (MiniLM) has lower Recall@100 than Hybrid (MiniLM) after correction.
-
-See the [full statistical analysis](docs/analysis/analysis.md) for paired comparisons, query-level examples, and breakdowns. The evaluation command's `--save-per-query` flag writes query-level metric inputs; regenerate analysis with `python -m scripts.analyze_results`. The hybrid uses `1 / (60 + rank)` across each component's top 100 results; tuned weights use a disjoint development split. Reranking scores the top 100 first-stage candidates and Recall@100 equals first-stage Recall@100 by construction. In the latest committed snapshot, indexing FiQA with MPNet took 422.38 seconds on the noted laptop GPU.
+Significance uses a two-sided paired bootstrap (10,000 resamples) with Holm correction; the headline findings are summarised under [Key results](#key-results). See the [full statistical analysis](docs/analysis/analysis.md) for paired comparisons, query-level examples, and breakdowns. The evaluation command's `--save-per-query` flag writes query-level metric inputs; regenerate analysis with `python -m scripts.analyze_results`. The hybrid uses `1 / (60 + rank)` across each component's top 100 results; tuned weights use a disjoint development split. Reranking scores the top 100 first-stage candidates and Recall@100 equals first-stage Recall@100 by construction. In the latest committed snapshot, indexing FiQA with MPNet took 422.38 seconds on the noted laptop GPU.
 
 ## Tech Stack
 
@@ -215,17 +209,150 @@ environments and dependency caches, are not part of the tracked source tree.
 
 ## Getting Started
 
-Use Python 3.11 or 3.12; the author's environment uses Python 3.12.16. Create a virtual environment, install a matching PyTorch CPU or CUDA build separately, then run `python -m pip install -r requirements.txt`. Build the corpus and matching MiniLM/MPNet indexes with `scripts.build_corpus` and `scripts.search_demo`, run `python -m uvicorn backend.app.api.main:app --port 8000`, then `npm install` and `npm run dev` in `frontend/`. Do not use `--reload` because it reloads models.
+Two ways to run the project. **Option A (Docker)** is the shortest; **Option B (manual)** is best for development. Both need the demo corpus and search indexes built first (step 3), because they are not stored in the repository.
 
-| Variable | Required | Description |
+### Requirements
+
+| Tool | Version | Notes |
 | --- | --- | --- |
-| `API_PORT`, `WEB_PORT`, `VITE_API_BASE_URL`, `API_CORS_ORIGINS` | No | Ports, API base URL, and CORS origins. |
-| `ARXIV_CORPUS_PATH`, `ARXIV_MINILM_INDEX_DIR`, `ARXIV_MPNET_INDEX_DIR` | No | Corpus and index locations. |
-| `ARXIV_MINILM_MODEL`, `ARXIV_MPNET_MODEL`, `RERANK_MODEL`, `RERANK_ENABLED` | No | Retrieval configuration. |
-| `WORKSPACES_ENABLED`, `WORKSPACE_TTL_MINUTES`, `MAX_WORKSPACES`, `MAX_UPLOAD_MB`, `MAX_FILES_PER_WORKSPACE`, `MAX_PDF_PAGES`, `MAX_CHARS_PER_DOCUMENT`, `MAX_PASSAGES_PER_WORKSPACE` | No | Workspace and upload configuration. |
-| `TORCH_INDEX_URL`, `TORCH_CUDA_INDEX_URL` | No | CPU and GPU PyTorch wheel indexes. |
+| Python | 3.11 or 3.12 | 3.12 is what the project was developed and tested on. Very new Python releases may not have PyTorch wheels yet. |
+| Node.js + npm | current LTS | Only for the frontend (Option B). |
+| Git | any | To clone the repository. |
+| Disk space | about 1.5 GB | Corpus, indexes and model cache (the report measured about 1.3 GB of generated data, plus the model downloads). |
+| GPU | optional | Only speeds up building the embeddings. Searching works on a CPU. |
 
-Docker uses CPU-only PyTorch by default: prepare the host corpus and indexes, then run `docker compose up --build`. UI and API use ports `8080` and `8000`; optional GPU support uses `docker compose -f docker-compose.yml -f docker-compose.gpu.yml up --build`.
+An internet connection is needed on the first run to download the arXiv metadata and the Hugging Face models.
+
+### 1. Clone the repository
+
+```bash
+git clone https://github.com/Ram0kr0singh/semantic-search-engine.git
+cd semantic-search-engine
+```
+
+### 2. Create a virtual environment and install dependencies (Option B)
+
+Install PyTorch **before** `requirements.txt`, so pip does not pick a different build.
+
+**Windows (PowerShell or cmd)**
+
+```bash
+python -m venv .venv
+.venv\Scripts\activate
+python -m pip install --upgrade pip
+pip install torch --index-url https://download.pytorch.org/whl/cpu
+pip install -r requirements.txt
+```
+
+**macOS / Linux**
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+pip install torch --index-url https://download.pytorch.org/whl/cpu
+pip install -r requirements.txt
+```
+
+For an NVIDIA GPU, replace the CPU index URL with a CUDA index that matches your driver, for example `https://download.pytorch.org/whl/cu128`.
+
+### 3. Build the demo corpus and indexes
+
+All commands run from the repository root with the virtual environment active. Everything is written to a local `data/` folder (ignored by Git).
+
+**3a. Download and sample 60,000 arXiv papers** (computer-science categories, seed 42):
+
+```bash
+python -m scripts.build_corpus --size 60000
+```
+
+This creates `data/arxiv_60000_91cee96f.jsonl`. The script refuses to overwrite an existing corpus, so delete the file first if you want to rebuild it.
+
+**3b. Build the MiniLM index** (smaller and faster):
+
+```bash
+python -m scripts.search_demo --method sbert --model sentence-transformers/all-MiniLM-L6-v2 --corpus data/arxiv_60000_91cee96f.jsonl --index-dir data/index_minilm_arxiv_60000_91cee96f --rebuild --query "how can neural networks understand human language?"
+```
+
+**3c. Build the MPNet index** (larger and more accurate; this is the slowest step, so expect a long wait on a CPU):
+
+```bash
+python -m scripts.search_demo --method sbert --model sentence-transformers/all-mpnet-base-v2 --corpus data/arxiv_60000_91cee96f.jsonl --index-dir data/index_mpnet_arxiv_60000_91cee96f --rebuild --query "how can neural networks understand human language?"
+```
+
+Each command also prints search results for the sample query, which confirms that the index works. On Windows cmd, use `data\...` paths if forward slashes cause trouble.
+
+### 4. Start the backend (terminal 1)
+
+```bash
+python -m uvicorn backend.app.api.main:app --port 8000
+```
+
+Do **not** add `--reload`: it reloads the models on every change. The first start loads the models and builds the TF-IDF and BM25 indexes, so wait for the "Application startup complete" line.
+
+### 5. Start the frontend (terminal 2)
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+### 6. Open the app
+
+| URL | What |
+| --- | --- |
+| http://localhost:5173 | The web application (Search, Compare, Your documents, Evaluation) |
+| http://127.0.0.1:8000/docs | Interactive API documentation |
+| http://127.0.0.1:8000/health | Health check; the document count should be `60000` |
+
+Quick API check without the UI:
+
+```bash
+curl -X POST http://127.0.0.1:8000/search -H "Content-Type: application/json" -d '{"query": "making models smaller without losing accuracy", "k": 5}'
+```
+
+### Option A: Docker (CPU)
+
+Docker does not build the corpus or indexes for you. Complete **steps 1, 2 and 3** on the host first so that `data/` exists, then:
+
+```bash
+docker compose up --build
+```
+
+The web app is on http://localhost:8080 and the API on http://127.0.0.1:8000. The `data/` folder is mounted read-only into the API container, and the downloaded models are cached in `data/huggingface-home`. For NVIDIA GPU support:
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.gpu.yml up --build
+```
+
+### Configuration (optional)
+
+The defaults work without a `.env` file. To override anything, copy the example file and edit it:
+
+```bash
+cp .env.example .env
+```
+
+| Variable | Description |
+| --- | --- |
+| `API_PORT`, `WEB_PORT`, `VITE_API_BASE_URL`, `API_CORS_ORIGINS` | Ports, API base URL for the frontend, and allowed origins. |
+| `ARXIV_CORPUS_PATH`, `ARXIV_MINILM_INDEX_DIR`, `ARXIV_MPNET_INDEX_DIR` | Corpus and index locations. |
+| `ARXIV_MINILM_MODEL`, `ARXIV_MPNET_MODEL`, `RERANK_MODEL`, `RERANK_ENABLED` | Models, and a switch to turn the cross-encoder off. |
+| `WORKSPACES_ENABLED`, `WORKSPACE_TTL_MINUTES`, `MAX_WORKSPACES`, `MAX_UPLOAD_MB`, `MAX_FILES_PER_WORKSPACE`, `MAX_PDF_PAGES`, `MAX_CHARS_PER_DOCUMENT`, `MAX_PASSAGES_PER_WORKSPACE` | Upload and workspace limits. |
+| `TORCH_INDEX_URL`, `TORCH_CUDA_INDEX_URL` | PyTorch wheel indexes used by the Docker builds. |
+
+### Troubleshooting
+
+| Problem | Fix |
+| --- | --- |
+| The page loads but shows an offline message or no results | The backend is not running or has not finished starting. Check http://127.0.0.1:8000/health. |
+| `/health` reports fewer methods or a different document count | A corpus or index path is wrong. Make sure steps 3a to 3c finished and the paths in `.env` (if used) match the files in `data/`. |
+| Browser CORS error on a custom port | Add your frontend origin to `API_CORS_ORIGINS`. |
+| `Refusing to overwrite an existing corpus` | The corpus already exists. Keep it, or delete the file and its `.stats.json` to rebuild. |
+| `pip` installs a different `torch` or `requirements.txt` fails | Install PyTorch first (step 2), inside the active virtual environment. |
+| Very slow first start or index build | Normal on a CPU. Models are downloaded once and then cached. |
+| Docker API container is unhealthy | The `data/` folder is missing or incomplete on the host. Finish step 3, then run `docker compose up --build` again. |
 
 ## API Reference
 
@@ -246,7 +373,7 @@ Run `python -m scripts.evaluate --dataset all --method all --save-per-query`, th
 
 ## Testing
 
-Run `./.venv/Scripts/python.exe -m pytest tests`; from `frontend/`, run `npm test`, `npm run build`, and `npm run lint`. The verified results are 142 passing backend tests and 98 passing frontend tests.
+Run `python -m pytest tests` (with the virtual environment active); from `frontend/`, run `npm test`, `npm run build`, and `npm run lint`. The verified results are 142 passing backend tests and 98 passing frontend tests.
 
 ## Security Notes
 
